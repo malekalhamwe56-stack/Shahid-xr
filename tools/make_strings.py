@@ -64,7 +64,7 @@ ARABIC = {
 }
 
 # Literals that are names, numbers or keys, not sentences to translate.
-UNTRANSLATED = {"Shahid XR", "16:9", "21:9", "32:9", "?"}
+UNTRANSLATED = {"Shahid XR", "16:9", "21:9", "32:9", "?", "startTab", "openURL"}
 
 root = pathlib.Path(__file__).resolve().parent.parent
 found = set()

@@ -99,3 +99,34 @@ jobs:
       - name: Remove key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
+
+  # Runs the app in the iOS simulator and saves screenshots. No glasses there.
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ShahidXR.xcodeproj -scheme ShahidXR -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/sim.log" | grep -E "error:|BUILD" | sort -u || true
+          if ! grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/sim.log"; then
+            grep -E "error:" "$RUNNER_TEMP/sim.log" | sort -u | head -10 | sed 's/^/::error::/'
+            exit 1
+          fi
+
+      - name: Open every tab and play a test video
+        run: bash tools/smoke_test.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/ShahidXR.app" "$RUNNER_TEMP/screenshots"
+
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
