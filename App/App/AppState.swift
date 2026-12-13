@@ -16,7 +16,7 @@ final class AppState {
     let display = DisplayModel()
     @ObservationIgnored let stats = FrameStats()
 
-    static var isArabic: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("ar") == true }
+    nonisolated static var isArabic: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("ar") == true }
 
     func play(_ item: VideoItem) {
         browser.leaveTheater()
