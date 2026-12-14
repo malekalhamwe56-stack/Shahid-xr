@@ -7,8 +7,21 @@ permissions:
 jobs:
   probe:
     runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Compile check
         run: bash tools/typecheck.sh
+      - name: Simulator build
+        run: |
+          set -o pipefail
+          xcodebuild build -project ShahidXR.xcodeproj -scheme ShahidXR -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/sim.log" 2>&1 || true
+          grep -E "error:|BUILD" "$RUNNER_TEMP/sim.log" | sort -u | head -20
+          echo "=== SMOKE"
+      - name: Steps
+        run: |
+          ONLY="${ONLY_STEPS:-10-room 11-sphere}" bash tools/smoke_test.sh \
+            "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/ShahidXR.app" "$RUNNER_TEMP/shots" 2>&1 || true
+          echo "=== END"
