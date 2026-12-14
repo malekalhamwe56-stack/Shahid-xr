@@ -51,11 +51,17 @@ public enum MemorySearch {
             memories.filter { calendar.isDate($0.created, inSameDayAs: wanted) }
         } ?? memories
         if words.isEmpty { return candidates.sorted { $0.created > $1.created } }
-        return candidates
-            .map { ($0, TextMatching.score(query: words.joined(separator: " "), in: $0.searchText)) }
-            .filter { $0.1 > 0 }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.created > $1.0.created }
-            .map(\.0)
+        let query = words.joined(separator: " ")
+        var scored: [(memory: Memory, score: Double)] = []
+        for memory in candidates {
+            let score = Double(TextMatching.score(query: query, in: memory.searchText))
+            if score > 0 { scored.append((memory, score)) }
+        }
+        scored.sort { first, second in
+            if first.score != second.score { return first.score > second.score }
+            return first.memory.created > second.memory.created
+        }
+        return scored.map(\.memory)
     }
 }
 

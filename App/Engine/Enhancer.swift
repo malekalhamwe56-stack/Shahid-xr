@@ -82,7 +82,9 @@ private final class ProcessorSession {
     let format: OSType
 
     init?(configuration: any VTFrameProcessorConfiguration, preferred: OSType) {
-        let supported = configuration.frameSupportedPixelFormats.map { OSType(truncating: $0 as NSNumber) }
+        let declared = configuration.sourcePixelBufferAttributes[kCVPixelBufferPixelFormatTypeKey as String]
+        let listed = (declared as? [NSNumber]) ?? (declared as? NSNumber).map { [$0] } ?? []
+        let supported = listed.map(\.uint32Value)
         let format = supported.contains(preferred) ? preferred : (supported.first ?? preferred)
         var sourceAttributes: [String: Any] = configuration.sourcePixelBufferAttributes
         var destinationAttributes: [String: Any] = configuration.destinationPixelBufferAttributes
@@ -266,12 +268,15 @@ final class FrameEnhancer {
         }
         let factors = VTLowLatencySuperResolutionScalerConfiguration.supportedScaleFactors(
             frameWidth: width, frameHeight: height)
-        guard let factor = factors.contains(2) ? 2 : factors.first,
-              let configuration = VTLowLatencySuperResolutionScalerConfiguration(
-                frameWidth: width, frameHeight: height, scaleFactor: factor),
-              let session = ProcessorSession(configuration: configuration, preferred: format)
-        else {
-            notes["upscale"] = "\(width)×\(height) is already too large for live upscaling"
+        let tooLarge = "\(width)×\(height) is already too large for live upscaling"
+        guard let factor = factors.contains(2) ? 2 : factors.first else {
+            notes["upscale"] = tooLarge
+            return
+        }
+        let configuration = VTLowLatencySuperResolutionScalerConfiguration(
+            frameWidth: width, frameHeight: height, scaleFactor: factor)
+        guard let session = ProcessorSession(configuration: configuration, preferred: format) else {
+            notes["upscale"] = tooLarge
             return
         }
         scaler = session
@@ -361,10 +366,9 @@ final class FrameEnhancer {
         guard let scaler else { return buffer }
         let source = try copy(buffer, into: scaler.source)
         let result = try make(scaler.destination)
-        guard let parameters = VTLowLatencySuperResolutionScalerParameters(
+        let parameters = VTLowLatencySuperResolutionScalerParameters(
             sourceFrame: try ProcessorSession.frame(source, time),
             destinationFrame: try ProcessorSession.frame(result, time))
-        else { throw EnhancerError.noBuffer }
         try scaler.run(parameters)
         return result
     }

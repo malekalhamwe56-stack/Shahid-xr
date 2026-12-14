@@ -54,7 +54,7 @@ struct TranslatorView: View {
             }
         }
         .navigationTitle(tr("Live translator", "المترجم الفوري"))
-        .translationTask(download) { session in
+        .translationTask(download) { @Sendable session in
             try? await session.prepareTranslation()
         }
         .onDisappear { speech.stop() }

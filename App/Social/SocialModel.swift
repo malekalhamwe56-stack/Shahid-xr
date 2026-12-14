@@ -23,10 +23,18 @@ private struct ChatMessage: Codable, Sendable {
 }
 
 /// Tells the other players which file is playing, so they match it by name.
-private final class CoordinatorDelegate: NSObject, AVPlayerPlaybackCoordinatorDelegate {
+private final class CoordinatorDelegate: NSObject, AVPlayerPlaybackCoordinatorDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var name = "video"
+
+    /// Every participant gets this from the shared activity, so their items match.
+    func use(_ name: String) {
+        lock.withLock { self.name = name }
+    }
+
     func playbackCoordinator(_ coordinator: AVPlayerPlaybackCoordinator,
                              identifierFor playerItem: AVPlayerItem) -> String {
-        (playerItem.asset as? AVURLAsset)?.url.lastPathComponent ?? "video"
+        lock.withLock { name }
     }
 }
 
@@ -91,6 +99,7 @@ final class SocialModel {
                     : "Import the same file to watch along: \(new.activity.videoName)"
             }
         }
+        delegate.use(new.activity.videoName)
         app.player.player.playbackCoordinator.delegate = delegate
         app.player.player.playbackCoordinator.coordinateWithSession(new)
         tasks.append(Task {
