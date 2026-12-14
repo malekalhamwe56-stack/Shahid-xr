@@ -10,6 +10,7 @@ enum ExternalContent: Equatable {
     case video
     case web(UUID)
     case pattern(TestPattern)
+    case workspace(UUID)
 }
 
 /// What iOS reports about the connected display. Nothing is assumed.
@@ -123,23 +124,14 @@ final class DisplayModel {
         case .mirror:
             return nil
         case .video:
-            return MetalViewController(app: app) { _ in
-                guard let texture = app.player.frames.texture() else { return nil }
-                return RenderInput(texture: texture, rotation: app.player.rotation, setup: app.player.setup)
-            }
+            return MetalViewController(app: app, source: .video)
         case .pattern(let pattern):
-            var cached: (size: CGSize, texture: any MTLTexture)?
-            return MetalViewController(app: app) { size in
-                if cached?.size != size, let core = MetalCore.shared,
-                   let texture = PatternRenderer.texture(for: pattern, width: Int(size.width),
-                                                         height: Int(size.height), core: core) {
-                    cached = (size, texture)
-                }
-                return cached.map { RenderInput(texture: $0.texture, rotation: 0, setup: ScreenSetup()) }
-            }
+            return MetalViewController(app: app, source: .pattern(pattern))
         case .web(let id):
             guard let webView = app.browser.webView(for: id) else { return nil }
             return WebTheaterViewController(webView: webView)
+        case .workspace:
+            return app.workspaces.controller
         }
     }
 }

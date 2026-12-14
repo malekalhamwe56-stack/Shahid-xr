@@ -1,13 +1,12 @@
 import MetalKit
-import ShahidCore
 import SwiftUI
 
-/// The current video on the iPhone, through the same shader as the glasses.
+/// The current video on the iPhone, through the same pipeline as the glasses.
 struct VideoPreview: UIViewRepresentable {
     let app: AppState
 
     final class Coordinator {
-        var renderer: FrameRenderer?
+        var renderer: OutputRenderer?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -16,11 +15,8 @@ struct VideoPreview: UIViewRepresentable {
         let view = MTKView(frame: .zero, device: MetalCore.shared?.device)
         view.colorPixelFormat = MetalCore.pixelFormat
         view.clearColor = MTLClearColorMake(0, 0, 0, 1)
-        if let core = MetalCore.shared {
-            let renderer = FrameRenderer(core: core, app: app, measures: false) { _ in
-                guard let texture = app.player.frames.texture() else { return nil }
-                return RenderInput(texture: texture, rotation: app.player.rotation, setup: ScreenSetup())
-            }
+        if let hub = RenderHub.shared {
+            let renderer = OutputRenderer(hub: hub, app: app, isExternal: false, source: .video)
             context.coordinator.renderer = renderer
             view.delegate = renderer
         }

@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "The front camera watches your hand for gestures. Pictures are not saved or sent.";
+"NSMicrophoneUsageDescription" = "The microphone is used for voice commands and live translation.";
+"NSSpeechRecognitionUsageDescription" = "Speech is turned into text on this iPhone for commands, subtitles and translation.";
+"NSMotionUsageDescription" = "Motion from the phone or AirPods lets you look around the virtual room.";

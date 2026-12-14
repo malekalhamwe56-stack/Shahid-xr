@@ -110,29 +110,40 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(ScreenLayout.quarterTurns(a: 0, b: -1), 3)
     }
 
-    func testUniformSizeMatchesShader() {
-        XCTAssertEqual(MemoryLayout<VideoUniforms>.stride, 120)
+    func testUniformSizesMatchShaders() {
+        XCTAssertEqual(MemoryLayout<PictureUniforms>.stride, 192)
+        XCTAssertEqual(MemoryLayout<StageUniforms>.stride, 72)
+        XCTAssertEqual(MemoryLayout<OverlayUniforms>.stride, 32)
+        XCTAssertEqual(MemoryLayout<SphereUniforms>.stride, 96)
+        XCTAssertEqual(MemoryLayout<SkyUniforms>.stride, 192)
+        XCTAssertEqual(MemoryLayout<MeshVertex>.stride, 32)
+        XCTAssertEqual(MemoryLayout<MeshUniforms>.stride, 96)
     }
 }
 
 final class PolicyTests: XCTestCase {
     func testGovernor() {
-        XCTAssertEqual(PerformanceGovernor.level(thermal: .nominal, lowPower: false, memoryPressure: false), .full)
-        XCTAssertEqual(PerformanceGovernor.level(thermal: .serious, lowPower: false, memoryPressure: false), .reduced)
-        XCTAssertEqual(PerformanceGovernor.level(thermal: .critical, lowPower: false, memoryPressure: false), .minimal)
+        XCTAssertEqual(PerformanceGovernor.state(thermal: .nominal, lowPower: false, memoryPressure: false), .performance)
+        XCTAssertEqual(PerformanceGovernor.state(thermal: .serious, lowPower: false, memoryPressure: false), .thermalProtection)
+        XCTAssertEqual(PerformanceGovernor.state(thermal: .critical, lowPower: false, memoryPressure: false), .emergency)
+        XCTAssertEqual(PerformanceGovernor.state(thermal: .nominal, lowPower: true, memoryPressure: false), .efficiency)
         var settings = ColorSettings()
         settings.denoise = 1
         settings.sharpen = 1
-        XCTAssertEqual(PerformanceGovernor.limit(settings, to: .reduced).sharpen, 1)
-        XCTAssertEqual(PerformanceGovernor.limit(settings, to: .reduced).denoise, 0)
-        XCTAssertEqual(PerformanceGovernor.limit(settings, to: .minimal).sharpen, 0)
-        XCTAssertEqual(PerformanceGovernor.maximumFrameRate(display: 120, level: .minimal), 30)
+        let hot = PerformanceGovernor.plan(profile: .balanced, state: .thermalProtection)
+        XCTAssertFalse(hot.interpolation)
+        XCTAssertEqual(PerformanceGovernor.limit(settings, to: hot).denoise, 0)
+        XCTAssertEqual(PerformanceGovernor.limit(settings, to: hot).sharpen, 1)
+        let emergency = PerformanceGovernor.plan(profile: .maximumQuality, state: .emergency)
+        XCTAssertEqual(emergency.maximumFrameRate, 30)
+        XCTAssertEqual(PerformanceGovernor.limit(settings, to: emergency).sharpen, 0)
+        XCTAssertTrue(PerformanceGovernor.plan(profile: .maximumQuality, state: .performance).superResolution)
     }
 
     func testPresetKeepsAlignment() {
         var current = ColorSettings()
         current.redX = 1.5
-        let result = ColorPreset.builtIn[1].applied(over: current)
+        let result = ColorPreset.find("cinema")!.applied(over: current)
         XCTAssertEqual(result.redX, 1.5)
         XCTAssertNotEqual(result.contrast, 0)
     }
@@ -141,6 +152,10 @@ final class PolicyTests: XCTestCase {
         XCTAssertEqual(ResumePolicy.startTime(saved: 3, duration: 100), 0)
         XCTAssertEqual(ResumePolicy.startTime(saved: 50, duration: 100), 50)
         XCTAssertEqual(ResumePolicy.startTime(saved: 99, duration: 100), 0)
+    }
+
+    func testPresetIdentifiersAreUnique() {
+        XCTAssertEqual(Set(ColorPreset.builtIn.map(\.id)).count, ColorPreset.builtIn.count)
     }
 
     func testEveryFeatureIsListedOnce() {

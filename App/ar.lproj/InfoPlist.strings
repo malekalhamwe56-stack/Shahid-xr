@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "تراقب الكاميرا الأمامية يدك لالتقاط الإيماءات. لا تُحفظ الصور ولا تُرسل.";
+"NSMicrophoneUsageDescription" = "يُستخدم الميكروفون للأوامر الصوتية والترجمة الفورية.";
+"NSSpeechRecognitionUsageDescription" = "يُحوَّل الكلام إلى نص على هذا الآيفون للأوامر والترجمة.";
+"NSMotionUsageDescription" = "تتيح لك حركة الهاتف أو سماعات AirPods النظر حولك في الصالة الافتراضية.";

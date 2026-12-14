@@ -26,6 +26,16 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>The front camera watches your hand for gestures. Pictures are not saved or sent.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone is used for voice commands and live translation.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech is turned into text on this iPhone for commands, subtitles and translation.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Motion from the phone or AirPods lets you look around the virtual room.</string>
+	<key>NSCameraReactionEffectGesturesEnabledDefault</key>
+	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UIFileSharingEnabled</key>

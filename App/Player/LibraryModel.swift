@@ -14,6 +14,7 @@ struct VideoProfile: Codable, Sendable {
     var position: Double
     var settings: ColorSettings
     var setup: ScreenSetup
+    var mode: StageMode?
 }
 
 /// Videos the user imported, kept in the app's Documents folder (also visible in the Files app).

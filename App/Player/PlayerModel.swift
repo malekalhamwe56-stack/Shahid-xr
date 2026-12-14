@@ -15,8 +15,12 @@ final class PlayerModel {
     private(set) var rotation: UInt32 = 0
     /// Frames per second recorded in the file.
     private(set) var frameRate: Float = 0
+    private(set) var isHDR = false
     var protectedContent = false
     var setup = ScreenSetup()
+    var stageMode = StageMode.screen {
+        didSet { if stageMode != oldValue { AppState.shared.headLook.stageChanged(stageMode) } }
+    }
 
     @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored let frames = VideoFrameSource()
@@ -41,20 +45,26 @@ final class PlayerModel {
             let length = try await asset.load(.duration).seconds
             var turns: UInt32 = 0
             var rate: Float = 0
+            var hdr = false
             if let track = try await asset.loadTracks(withMediaType: .video).first {
                 let transform = try await track.load(.preferredTransform)
                 turns = ScreenLayout.quarterTurns(a: transform.a, b: transform.b)
                 rate = try await track.load(.nominalFrameRate)
+                hdr = try await track.load(.mediaCharacteristics).contains(.containsHDRVideo)
             }
             let playerItem = AVPlayerItem(asset: asset)
             frames.attach(to: playerItem)
+            await AppState.shared.audio.attach(to: playerItem, asset: asset)
+            AppState.shared.subtitles.attach(to: playerItem)
             player.replaceCurrentItem(with: playerItem)
 
             current = item
             duration = length.isFinite ? length : 0
             rotation = turns
             frameRate = rate
+            isHDR = hdr
             setup = profile?.setup ?? ScreenSetup()
+            stageMode = profile?.mode ?? .screen
             let start = ResumePolicy.startTime(saved: profile?.position, duration: duration)
             position = start
             if start > 0 { seek(to: start) }
@@ -63,12 +73,14 @@ final class PlayerModel {
             try? AVAudioSession.sharedInstance().setActive(true)
             play()
             AppState.shared.library.markPlayed(item)
+            AppState.shared.control.nowPlayingChanged()
         } catch {
             AppState.shared.library.importFailed = true
         }
     }
 
     func play() {
+        guard current != nil else { return }
         if duration > 0, position >= duration - 0.5 { seek(to: 0) }
         player.play()
         setPlaying(true)
@@ -89,6 +101,7 @@ final class PlayerModel {
         position = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
                     toleranceBefore: .zero, toleranceAfter: .zero)
+        AppState.shared.control.nowPlayingChanged()
     }
 
     func skip(by seconds: Double) { seek(to: position + seconds) }
@@ -96,16 +109,20 @@ final class PlayerModel {
     func close() {
         player.pause()
         player.replaceCurrentItem(with: nil)
+        frames.close()
         current = nil
         position = 0
         duration = 0
         setPlaying(false)
+        AppState.shared.control.nowPlayingChanged()
     }
 
     private func setPlaying(_ playing: Bool) {
+        let changed = isPlaying != playing
         isPlaying = playing
         // Locking the phone would cut the picture on the glasses.
         UIApplication.shared.isIdleTimerDisabled = playing
+        if changed { AppState.shared.control.nowPlayingChanged() }
     }
 
     private func tick(_ seconds: Double) {
@@ -114,6 +131,9 @@ final class PlayerModel {
         let playing = player.timeControlStatus != .paused
         if playing != isPlaying { setPlaying(playing) }
         ticks += 1
-        if playing, ticks % 20 == 0 { AppState.shared.saveVideoProfile() }
+        if playing {
+            AppState.shared.hud.watched(seconds: 0.25)
+            if ticks % 20 == 0 { AppState.shared.saveVideoProfile() }
+        }
     }
 }
