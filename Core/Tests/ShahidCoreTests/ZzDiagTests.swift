@@ -4,12 +4,32 @@ import Vision
 import XCTest
 
 final class ZzDiagTests: XCTestCase {
+    static var kind = 0
+
+    private static func hash(_ a: Int, _ b: Int) -> Int {
+        var h = UInt32(truncatingIfNeeded: a &* 73_856_093 ^ b &* 19_349_663)
+        h ^= h >> 13
+        h = h &* 0x5bd1e995
+        h ^= h >> 15
+        return Int(h & 255)
+    }
+
     private func gray(_ x: Int, _ y: Int, _ px: Int, _ py: Int) -> Int {
         let u = px - x, v = py - y
-        var value = 40 + ((u &* 7 &+ v &* 13) & 31)
-        if u >= 0, u < 60, v >= 0, v < 40 { value = 220 }
-        if (u - 100) * (u - 100) + (v - 60) * (v - 60) < 600 { value = 160 }
-        return value
+        switch Self.kind {
+        case 0:
+            var value = 40 + ((u &* 7 &+ v &* 13) & 31)
+            if u >= 0, u < 60, v >= 0, v < 40 { value = 220 }
+            if (u - 100) * (u - 100) + (v - 60) * (v - 60) < 600 { value = 160 }
+            return value
+        case 1:
+            return 30 + Self.hash(u >> 3 &+ 1000, v >> 3 &+ 1000) * 3 / 4
+        default:
+            var value = 60 + (u &+ 200) / 4 + (v &+ 200) / 6 + Self.hash(u >> 2 &+ 500, v >> 2 &+ 500) / 8
+            if u >= 0, u < 60, v >= 0, v < 40 { value = 230 }
+            if (u - 100) * (u - 100) + (v - 60) * (v - 60) < 600 { value = 20 }
+            return min(max(value, 0), 255)
+        }
     }
 
     private func buffer(_ format: OSType, x: Int, y: Int) -> CVPixelBuffer {
@@ -50,6 +70,16 @@ final class ZzDiagTests: XCTestCase {
     }
 
     func testDiagnose() {
+        for kind in 0..<3 {
+            Self.kind = kind
+            for (dx, dy) in [(16, -9), (-5, 7)] {
+                let request = VNTranslationalImageRegistrationRequest(targetedCGImage: image(x: 80, y: 60))
+                try? VNImageRequestHandler(cgImage: image(x: 80 + dx, y: 60 + dy)).perform([request])
+                let t = request.results?.first?.alignmentTransform
+                print("DIAG kind \(kind) move \(dx),\(dy): tx \(t?.tx ?? .nan) ty \(t?.ty ?? .nan)")
+            }
+        }
+        Self.kind = 0
         let formats: [(String, OSType)] = [("bgra", kCVPixelFormatType_32BGRA), ("g8", kCVPixelFormatType_OneComponent8),
                                            ("420", kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)]
         for (name, format) in formats {
