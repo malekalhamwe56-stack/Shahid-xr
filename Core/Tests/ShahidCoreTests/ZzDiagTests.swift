@@ -4,7 +4,7 @@ import Vision
 import XCTest
 
 final class ZzDiagTests: XCTestCase {
-    static var kind = 0
+    nonisolated(unsafe) static var kind = 0
 
     private static func hash(_ a: Int, _ b: Int) -> Int {
         var h = UInt32(truncatingIfNeeded: a &* 73_856_093 ^ b &* 19_349_663)
