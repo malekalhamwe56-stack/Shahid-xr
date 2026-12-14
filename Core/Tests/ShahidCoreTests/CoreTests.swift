@@ -115,7 +115,7 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(MemoryLayout<StageUniforms>.stride, 72)
         XCTAssertEqual(MemoryLayout<OverlayUniforms>.stride, 32)
         XCTAssertEqual(MemoryLayout<SphereUniforms>.stride, 96)
-        XCTAssertEqual(MemoryLayout<SkyUniforms>.stride, 192)
+        XCTAssertEqual(MemoryLayout<SkyUniforms>.stride, 176)
         XCTAssertEqual(MemoryLayout<MeshVertex>.stride, 32)
         XCTAssertEqual(MemoryLayout<MeshUniforms>.stride, 96)
     }
