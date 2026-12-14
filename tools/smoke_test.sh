@@ -20,17 +20,22 @@ DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
 mkdir -p "$DATA/Documents"
 swift tools/make_test_video.swift "$DATA/Documents/Sample.mp4"
 
+# ONLY="name name" runs just those steps.
 shot() {
   local name="$1"; shift
+  if [ -n "${ONLY:-}" ] && [[ " $ONLY " != *" $name "* ]]; then return 0; fi
   local pid
   rm -f "$DATA/Documents/smoke.txt"
-  pid=$(xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" "$@" | awk '{print $NF}')
+  pid=$(xcrun simctl launch --terminate-running-process --stdout="$OUT/$name.log" --stderr="$OUT/$name.log" \
+        "$UDID" "$BUNDLE" "$@" | awk '{print $NF}')
   sleep 12
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
   if ! kill -0 "$pid" 2>/dev/null; then
     echo "::error::The app stopped running during step '$name'"
-    cp ~/Library/Logs/DiagnosticReports/ShahidXR* "$OUT/" 2>/dev/null || true
-    head -c 3000 "$OUT"/ShahidXR*.ips 2>/dev/null || true
+    sleep 8
+    tail -n 40 "$OUT/$name.log" 2>/dev/null || true
+    python3 "$(dirname "$0")/crash_summary.py" || true
+    cp -R ~/Library/Logs/DiagnosticReports "$OUT/reports" 2>/dev/null || true
     exit 1
   fi
   local video=""
@@ -44,11 +49,18 @@ shot() {
   echo "ok: $name $video"
 }
 
-shot 1-home -startTab home
-shot 2-streaming -startTab streaming
-shot 3-web -startTab streaming -openURL https://www.youtube.com/
-shot 4-cinema -startTab cinema -autoplay YES
-shot 5-enhance -startTab enhance -autoplay YES
-shot 6-settings -startTab settings
-shot 7-home-arabic -startTab home -AppleLanguages "(ar)" -AppleLocale ar
-shot 8-cinema-arabic -startTab cinema -autoplay YES -AppleLanguages "(ar)" -AppleLocale ar
+shot 01-home -startTab home
+shot 02-streaming -startTab streaming
+shot 03-web -startTab streaming -openURL https://www.youtube.com/
+shot 04-cinema -startTab cinema -autoplay YES
+shot 05-enhance -startTab enhance -autoplay YES
+shot 06-more -startTab more
+shot 07-home-arabic -startTab home -AppleLanguages "(ar)" -AppleLocale ar
+shot 08-cinema-arabic -startTab cinema -autoplay YES -AppleLanguages "(ar)" -AppleLocale ar
+for screen in assistant translator cinemaStudio gaming workspace memories queue together controls benchmarks settings; do
+  shot "09-$screen" -startTab more -screen "$screen" -AppleLanguages "(ar)" -AppleLocale ar
+done
+# The virtual room, the 360 view and the AI stages while a video plays. Last, because the app keeps these choices.
+shot 10-room -startTab cinema -autoplay YES -stage room
+shot 11-sphere -startTab cinema -autoplay YES -stage sphere360
+shot 12-ai -startTab cinema -autoplay YES -aiOn YES -stage screen
