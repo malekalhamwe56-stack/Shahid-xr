@@ -2,7 +2,7 @@
 
 An independent iPhone app for VITURE Beast XR glasses: a streaming browser and a video player with a Metal picture pipeline. Swift and SwiftUI, no third-party dependencies. Arabic and English.
 
-**Status:** first increment. Nothing has been tested on a real iPhone or on the glasses yet. 1 of the 49 planned features is built, 16 are partial, 1 is blocked by iOS and 31 are not started: see [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
+**Status:** first increment. Every push runs the core and shader tests, and opens each tab and plays a test video in the iOS simulator. Nothing has been tested on a real iPhone or on the glasses yet. 1 of the 49 planned features is built, 16 are partial, 1 is blocked by iOS and 31 are not started: see [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
 
 ## What works in the code
 

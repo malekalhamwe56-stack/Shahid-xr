@@ -10,7 +10,7 @@ App/Player       video library and playback
 App/Streaming    web views, browser state, remote-control scripts
 App/UI           SwiftUI screens
 Support/         Info.plist, export options
-.github/         build, tests and TestFlight upload on a macOS runner
+.github/         build, tests, simulator run and TestFlight upload on macOS runners
 ```
 
 Video path: `AVPlayer` → `AVPlayerItemVideoOutput` (Rec. 709 BGRA) → `CVMetalTextureCache` (no copy) → one fragment shader (denoise, sharpen, alignment, colour) → `MTKView` on the glasses and a preview on the phone.
