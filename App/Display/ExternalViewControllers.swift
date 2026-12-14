@@ -4,11 +4,11 @@ import WebKit
 
 /// Full-screen Metal view, one drawable pixel per output pixel.
 final class MetalViewController: UIViewController {
-    private let renderer: FrameRenderer?
+    private let renderer: OutputRenderer?
     private var metalView: MTKView?
 
-    init(app: AppState, input: @escaping (CGSize) -> RenderInput?) {
-        renderer = MetalCore.shared.map { FrameRenderer(core: $0, app: app, measures: true, input: input) }
+    init(app: AppState, source: RenderSource) {
+        renderer = RenderHub.shared.map { OutputRenderer(hub: $0, app: app, isExternal: true, source: source) }
         super.init(nibName: nil, bundle: nil)
     }
 

@@ -3,7 +3,6 @@ import SwiftUI
 
 struct HomeView: View {
     let app: AppState
-    @Binding var tab: AppTab
 
     var body: some View {
         NavigationStack {
@@ -25,35 +24,37 @@ struct HomeView: View {
     private var glasses: some View {
         Card {
             if let info = app.display.info {
-                Label("Glasses connected", systemImage: "eyeglasses")
+                Label(tr("Glasses connected", "النظارة متصلة"), systemImage: "eyeglasses")
                     .font(.headline)
                     .foregroundStyle(Theme.cyan)
                 Text(verbatim: info.headline).monospacedDigit()
-                Text(contentText).foregroundStyle(.secondary)
+                Text(verbatim: contentText).foregroundStyle(.secondary)
             } else {
-                Label("No external display", systemImage: "cable.connector.slash")
+                Label(tr("No external display", "لا توجد شاشة خارجية"), systemImage: "cable.connector.slash")
                     .font(.headline)
-                Text("Connect the glasses with USB-C.").foregroundStyle(.secondary)
+                Text(verbatim: tr("Connect the glasses with USB-C.", "وصّل النظارة بمنفذ USB-C."))
+                    .foregroundStyle(.secondary)
             }
         }
     }
 
-    private var contentText: LocalizedStringKey {
+    private var contentText: String {
         switch app.display.content {
-        case .mirror: "Mirroring the iPhone"
-        case .video: "Showing your video"
-        case .web: "Showing a web page"
-        case .pattern: "Showing a test pattern"
+        case .mirror: tr("Mirroring the iPhone", "تعرض نسخة من شاشة الآيفون")
+        case .video: tr("Showing your video", "تعرض الفيديو")
+        case .web: tr("Showing a web page", "تعرض صفحة ويب")
+        case .pattern: tr("Showing a test pattern", "تعرض نمط اختبار")
+        case .workspace: tr("Showing a workspace", "تعرض مساحة عمل")
         }
     }
 
     private func continueWatching(_ video: VideoItem) -> some View {
         Button {
             app.play(video)
-            tab = .cinema
+            app.tab = .cinema
         } label: {
             Card {
-                Label("Continue watching", systemImage: "play.circle.fill").font(.headline)
+                Label(tr("Continue watching", "متابعة المشاهدة"), systemImage: "play.circle.fill").font(.headline)
                 Text(verbatim: video.name).foregroundStyle(.secondary).lineLimit(2)
             }
         }
@@ -62,13 +63,13 @@ struct HomeView: View {
 
     private var services: some View {
         Card {
-            Text("Streaming").font(.headline)
+            Text(verbatim: tr("Streaming", "البث")).font(.headline)
             HStack {
                 ForEach(StreamingService.all) { service in
                     Button {
                         if service.playback == .browser {
                             app.browser.open(service.web)
-                            tab = .streaming
+                            app.tab = .streaming
                         } else {
                             app.browser.openApp(service)
                         }
@@ -87,23 +88,25 @@ struct HomeView: View {
 
     private var presets: some View {
         Card {
-            Text("Picture preset").font(.headline)
+            Text(verbatim: tr("Picture preset", "إعداد الصورة")).font(.headline)
             PresetStrip(enhance: app.enhance)
         }
     }
 
     private var performance: some View {
         Card {
-            Label("Performance", systemImage: "gauge.with.dots.needle.50percent").font(.headline)
-            Text(levelText).foregroundStyle(app.performance.level == .full ? Color.secondary : Color.orange)
+            Label(tr("Performance", "الأداء"), systemImage: "gauge.with.dots.needle.50percent").font(.headline)
+            Text(verbatim: stateText)
+                .foregroundStyle(app.performance.state < .efficiency ? Color.secondary : Color.orange)
         }
     }
 
-    private var levelText: LocalizedStringKey {
-        switch app.performance.level {
-        case .full: "Full quality"
-        case .reduced: "Reduced: the phone is warm or saving power"
-        case .minimal: "Minimal: the phone is very hot"
+    private var stateText: String {
+        switch app.performance.state {
+        case .performance, .balanced: tr("Full quality", "الجودة الكاملة")
+        case .efficiency: tr("Reduced: saving power or memory", "مخفّضة: توفير للطاقة أو الذاكرة")
+        case .thermalProtection: tr("Reduced: the phone is hot", "مخفّضة: الهاتف ساخن")
+        case .emergency: tr("Minimal: the phone is very hot", "الحد الأدنى: الهاتف ساخن جداً")
         }
     }
 }

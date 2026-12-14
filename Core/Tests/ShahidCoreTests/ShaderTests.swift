@@ -15,19 +15,21 @@ final class ShaderTests: XCTestCase {
         let pipeline: any MTLRenderPipelineState
     }
 
+    private func source(_ name: String) throws -> String {
+        // Core/Tests/ShahidCoreTests/ShaderTests.swift -> project root
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        return try String(contentsOf: root.appendingPathComponent("App/Engine/\(name).metal"), encoding: .utf8)
+    }
+
     private func makeGPU() throws -> GPU {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             throw XCTSkip("No Metal device on this machine")
         }
-        // Core/Tests/ShahidCoreTests/ShaderTests.swift -> project root
-        var root = URL(fileURLWithPath: #filePath)
-        for _ in 0..<4 { root.deleteLastPathComponent() }
-        let source = try String(contentsOf: root.appendingPathComponent("App/Engine/VideoShader.metal"),
-                                encoding: .utf8)
-        let library = try device.makeLibrary(source: source, options: nil)
+        let library = try device.makeLibrary(source: try source("VideoShader"), options: nil)
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "video_vertex")
-        descriptor.fragmentFunction = library.makeFunction(name: "video_fragment")
+        descriptor.fragmentFunction = library.makeFunction(name: "picture_fragment")
         descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
         return GPU(device: device, queue: queue,
                    pipeline: try device.makeRenderPipelineState(descriptor: descriptor))
@@ -41,10 +43,26 @@ final class ShaderTests: XCTestCase {
         return try XCTUnwrap(gpu.device.makeTexture(descriptor: descriptor))
     }
 
+    private func table(_ gpu: GPU, _ settings: ColorSettings) throws -> any MTLTexture {
+        let n = ColorGrade.tableSize
+        let descriptor = MTLTextureDescriptor()
+        descriptor.textureType = .type3D
+        descriptor.pixelFormat = .rgba32Float
+        descriptor.width = n
+        descriptor.height = n
+        descriptor.depth = n
+        descriptor.storageMode = .shared
+        let texture = try XCTUnwrap(gpu.device.makeTexture(descriptor: descriptor))
+        ColorGrade.table(for: settings).withUnsafeBytes {
+            texture.replace(region: MTLRegionMake3D(0, 0, 0, n, n, n), mipmapLevel: 0, slice: 0,
+                            withBytes: $0.baseAddress!, bytesPerRow: n * 16, bytesPerImage: n * n * 16)
+        }
+        return texture
+    }
+
     /// Returns BGRA bytes of a render. `level` gives the grey value of each source pixel.
     private func render(_ settings: ColorSettings = .neutral,
                         compare: CompareMode = .enhanced,
-                        destination: PixelRect? = nil,
                         level: (Int, Int) -> UInt8) throws -> [UInt8] {
         let gpu = try makeGPU()
         var input = [UInt8](repeating: 255, count: width * height * 4)
@@ -60,13 +78,9 @@ final class ShaderTests: XCTestCase {
         input.withUnsafeBytes {
             source.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: width * 4)
         }
-
-        let full = PixelRect(x: 0, y: 0, width: Float(width), height: Float(height))
-        var uniforms = VideoUniforms(
-            settings: settings,
-            placement: Placement(destination: destination ?? full,
-                                 source: PixelRect(x: 0, y: 0, width: 1, height: 1)),
-            compare: compare, rotation: 0)
+        let graded = settings.gradeKey != ColorSettings.neutral.gradeKey
+        var uniforms = PictureUniforms(settings: settings, width: width, height: height, compare: compare,
+                                       rotation: 0, useLUT: graded)
 
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = target
@@ -76,7 +90,9 @@ final class ShaderTests: XCTestCase {
         let encoder = try XCTUnwrap(buffer.makeRenderCommandEncoder(descriptor: pass))
         encoder.setRenderPipelineState(gpu.pipeline)
         encoder.setFragmentTexture(source, index: 0)
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<VideoUniforms>.stride, index: 0)
+        encoder.setFragmentTexture(source, index: 1)
+        encoder.setFragmentTexture(try table(gpu, settings), index: 2)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<PictureUniforms>.stride, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         buffer.commit()
@@ -99,7 +115,7 @@ final class ShaderTests: XCTestCase {
         for x in 0..<width { XCTAssertEqual(value(out, x, 8), x * 8, accuracy: 1) }
     }
 
-    func testExposureAndContrast() throws {
+    func testGradeGoesThroughTheTable() throws {
         var settings = ColorSettings()
         settings.exposure = 0.5
         XCTAssertGreaterThan(value(try render(settings) { _, _ in 100 }, 5, 5), 110)
@@ -115,12 +131,6 @@ final class ShaderTests: XCTestCase {
         let split = try render(settings, compare: .split) { _, _ in 100 }
         XCTAssertEqual(value(split, 5, 5), 100, accuracy: 1)
         XCTAssertGreaterThan(value(split, 27, 5), 150)
-    }
-
-    func testOutsideThePictureIsBlack() throws {
-        let out = try render(destination: PixelRect(x: 8, y: 4, width: 16, height: 8)) { _, _ in 200 }
-        XCTAssertEqual(value(out, 2, 2), 0)
-        XCTAssertEqual(value(out, 16, 8), 200, accuracy: 1)
     }
 
     func testRedAlignmentMovesOnlyRed() throws {
@@ -139,6 +149,15 @@ final class ShaderTests: XCTestCase {
         for x in 0..<width {
             XCTAssertGreaterThanOrEqual(value(out, x, 8), 59)
             XCTAssertLessThanOrEqual(value(out, x, 8), 181)
+        }
+    }
+
+    func testEveryStageFunctionCompiles() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("No Metal device") }
+        let library = try device.makeLibrary(source: try source("StageShader"), options: nil)
+        for name in ["stage_vertex", "compose_fragment", "overlay_vertex", "overlay_fragment",
+                     "sphere_fragment", "sky_fragment", "mesh_vertex", "mesh_fragment"] {
+            XCTAssertNotNil(library.makeFunction(name: name), name)
         }
     }
 }

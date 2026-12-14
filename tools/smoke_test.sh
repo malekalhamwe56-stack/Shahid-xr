@@ -44,11 +44,18 @@ shot() {
   echo "ok: $name $video"
 }
 
-shot 1-home -startTab home
-shot 2-streaming -startTab streaming
-shot 3-web -startTab streaming -openURL https://www.youtube.com/
-shot 4-cinema -startTab cinema -autoplay YES
-shot 5-enhance -startTab enhance -autoplay YES
-shot 6-settings -startTab settings
-shot 7-home-arabic -startTab home -AppleLanguages "(ar)" -AppleLocale ar
-shot 8-cinema-arabic -startTab cinema -autoplay YES -AppleLanguages "(ar)" -AppleLocale ar
+shot 01-home -startTab home
+shot 02-streaming -startTab streaming
+shot 03-web -startTab streaming -openURL https://www.youtube.com/
+shot 04-cinema -startTab cinema -autoplay YES
+shot 05-enhance -startTab enhance -autoplay YES
+shot 06-more -startTab more
+shot 07-home-arabic -startTab home -AppleLanguages "(ar)" -AppleLocale ar
+shot 08-cinema-arabic -startTab cinema -autoplay YES -AppleLanguages "(ar)" -AppleLocale ar
+for screen in assistant translator cinemaStudio gaming workspace memories queue together controls benchmarks settings; do
+  shot "09-$screen" -startTab more -screen "$screen" -AppleLanguages "(ar)" -AppleLocale ar
+done
+# The virtual room, the 360 view and the AI stages while a video plays. Last, because the app keeps these choices.
+shot 10-room -startTab cinema -autoplay YES -stage room
+shot 11-sphere -startTab cinema -autoplay YES -stage sphere360
+shot 12-ai -startTab cinema -autoplay YES -aiOn YES -stage screen

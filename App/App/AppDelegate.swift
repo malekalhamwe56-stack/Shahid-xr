@@ -3,7 +3,15 @@ import UIKit
 
 /// Scene configurations live in Info.plist.
 @main
-final class AppDelegate: UIResponder, UIApplicationDelegate {}
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let app = AppState.shared
+        app.control.start()
+        app.social.start()
+        return true
+    }
+}
 
 final class MainSceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -16,6 +24,11 @@ final class MainSceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = RootViewController(rootView: RootView(app: AppState.shared))
         window.makeKeyAndVisible()
         self.window = window
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        // Continues jobs that were waiting while the app was closed.
+        AppState.shared.queue.pump()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {

@@ -64,16 +64,44 @@ ARABIC = {
 }
 
 # Literals that are names, numbers or keys, not sentences to translate.
-UNTRANSLATED = {"Shahid XR", "16:9", "21:9", "32:9", "?", "startTab", "openURL"}
+UNTRANSLATED = {"Shahid XR", "16:9", "21:9", "32:9", "?", "startTab", "openURL", "aiOn", "ar-SA", "en-US", "ShahidXR picture.json",
+                "GeForce NOW", "Xbox Cloud Gaming", "Amazon Luna",
+                # Assistant suggestions: the Arabic list sits next to the English one.
+                "Open YouTube", "Start cinema mode", "Increase sharpness", "Gaming mode", "Enhance video"}
+
+
+def without_paired_text(source):
+    """Removes tr("English", "Arabic") calls and verbatim literals: they need no catalog entry."""
+    pieces, position = [], 0
+    for match in re.finditer(r"(?<![A-Za-z0-9_.])tr\(", source):
+        if match.start() < position:
+            continue
+        depth, index, quoted = 1, match.end(), False
+        while index < len(source) and depth:
+            char = source[index]
+            if char == "\\":
+                index += 1
+            elif char == '"':
+                quoted = not quoted
+            elif not quoted:
+                depth += {"(": 1, ")": -1}.get(char, 0)
+            index += 1
+        pieces.append(source[position:match.start()])
+        position = index
+    pieces.append(source[position:])
+    return re.sub(r'verbatim:\s*"(?:[^"\\\n]|\\.)*"', "verbatim: x", "".join(pieces))
+
 
 root = pathlib.Path(__file__).resolve().parent.parent
 found = set()
 for path in (root / "App").rglob("*.swift"):
     if path.parent.name not in ("UI", "Engine"):
         continue
-    for text in re.findall(r'"((?:[^"\\\n]|\\.)*)"', path.read_text()):
+    for text in re.findall(r'"((?:[^"\\\n]|\\.)*)"', without_paired_text(path.read_text())):
         interface = path.parent.name == "UI"
         if not text or "\\" in text or "%" in text or text.startswith("CF") or text in UNTRANSLATED:
+            continue
+        if "://" in text or not re.search(r"[A-Za-z]", text):
             continue
         if interface and not re.fullmatch(r"[a-z0-9.]+", text):
             found.add(text)
