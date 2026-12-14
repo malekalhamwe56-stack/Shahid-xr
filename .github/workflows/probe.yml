@@ -10,34 +10,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: VideoToolbox frame processor headers
+      - name: Swift overlays
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          cd "$SDK/System/Library/Frameworks/VideoToolbox.framework/Headers"
-          ls VTFrameProcessor*
-          for f in VTFrameProcessor*.h; do echo "=== $f"; perl -0pe 's{/\*.*?\*/}{}gs; s{//[^\n]*}{}g' "$f" | grep -vE '^\s*$|^#|API_AVAILABLE_END|NS_HEADER' ; done
-      - name: Framework interfaces
-        run: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          dump() { f=$(find "$SDK/System/Library/Frameworks/$1.framework/Modules" -name 'arm64e-apple-ios.swiftinterface' -o -name 'arm64-apple-ios.swiftinterface' | head -1); echo "=== $1 $f"; }
-          for m in Speech Translation FoundationModels ImagePlayground; do
-            dump $m
-            f=$(find "$SDK/System/Library/Frameworks/$m.framework/Modules" -name '*apple-ios.swiftinterface' | head -1)
-            grep -nE "^(@.*)?(public |@_)?.*(class|struct|actor|enum|protocol|extension) |public (init|func|var|static|nonisolated)|case " "$f" | grep -E "${PATTERN:-.}" | grep -vE "hash\(|hashValue|==|encode\(to|init\(from" | cut -c1-200 | head -${LIMIT:-260}
-          done
-      - name: Language support on this Mac
-        run: |
-          cat > /tmp/l.swift <<'SWIFT'
-          import Foundation
-          import FoundationModels
-          import Speech
-          import Translation
-          let speech = await SpeechTranscriber.supportedLocales.map(\.identifier).sorted()
-          print("SpeechTranscriber:", speech)
-          let dictation = await DictationTranscriber.supportedLocales.map(\.identifier).sorted()
-          print("DictationTranscriber:", dictation)
-          print("SFSpeech:", SFSpeechRecognizer.supportedLocales().map(\.identifier).sorted())
-          print("FoundationModels:", SystemLanguageModel.default.supportedLanguages.map(\.maximalIdentifier).sorted())
-          print("Translation:", await LanguageAvailability().supportedLanguages.map(\.maximalIdentifier).sorted())
-          SWIFT
-          sw_vers; xcrun swift /tmp/l.swift
+          find "$SDK/System/Library/Frameworks/VideoToolbox.framework" "$SDK/usr/lib/swift" -name '*.swiftinterface' 2>/dev/null | grep -i videotoolbox || true
+          f=$(find "$SDK/System/Library/Frameworks/VideoToolbox.framework" "$SDK/usr/lib/swift" -name '*apple-ios.swiftinterface' 2>/dev/null | grep -i videotoolbox | head -1)
+          echo "=== $f"; [ -n "$f" ] && grep -nE "VTFrame|VTLow|VTTemporal|VTSuper|interpolationPhase|supportedScaleFactors|destinationFrame|frameOutputHandler|public func process|AsyncSequence|^extension" "$f" | cut -c1-260 | head -120
+          echo "=== FoundationModels respond"
+          f=$(find "$SDK/System/Library/Frameworks/FoundationModels.framework" -name '*apple-ios.swiftinterface' | head -1)
+          grep -nE "func respond\(|func streamResponse\(|Attachment|macro Generable|macro Guide|public struct Prompt|class LanguageModelSession|public var content" "$f" | cut -c1-260 | head -60
+          echo "=== Speech init and results"
+          f=$(find "$SDK/System/Library/Frameworks/Speech.framework" -name '*apple-ios.swiftinterface' | head -1)
+          sed -n '1,32p;228,260p;420,450p' "$f" | cut -c1-260
+          echo "=== ImagePlayground"
+          f=$(find "$SDK/System/Library/Frameworks/ImagePlayground.framework" -name '*apple-ios.swiftinterface' | head -1)
+          grep -nE "ImageCreator|public func images|static let|static var (animation|illustration|sketch|externalProvider)|ImagePlaygroundStyle|ImagePlaygroundConcept|deprecated" "$f" | cut -c1-260 | head -40
