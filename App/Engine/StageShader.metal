@@ -84,7 +84,6 @@ struct MeshOut {
 };
 
 constexpr sampler smooth_sampler(address::clamp_to_edge, filter::linear);
-constexpr sampler wrap_sampler(address::repeat, filter::linear);
 
 static float brightness_of(float3 c) {
     return dot(c, float3(0.2126f, 0.7152f, 0.0722f));

@@ -21,4 +21,6 @@ check iphoneos arm64-apple-ios26.0
 check iphonesimulator arm64-apple-ios26.0-simulator -D DEBUG
 echo "=== METAL"
 for f in App/Engine/*.metal; do xcrun -sdk iphoneos metal -c "$f" -o /dev/null 2>&1 | grep -E "(error|warning):" | head -20; done
+echo "=== TESTS"
+swift test --package-path Core 2>&1 | grep -E "error:|warning:|failed|passed|Executed|Test run" | grep -v "^Test Case.*passed" | sort -u | head -60
 echo "=== DONE"

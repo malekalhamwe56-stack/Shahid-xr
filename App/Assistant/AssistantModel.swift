@@ -66,7 +66,7 @@ final class AssistantModel {
             return
         }
         voiceFailed = nil
-        Task {
+        Task { [self] in
             do {
                 try await speech.start(language: voiceLanguage) { [weak self] sentence in
                     self?.speech.stop()
