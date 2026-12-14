@@ -25,6 +25,9 @@ final class SpatialModel {
     /// Soft glow around the flat screen.
     var ambientGlow: Float = 0 { didSet { save() } }
     var ambientVolume: Float = 0 { didSet { save(); updateSound() } }
+    /// True while `init` restores saved values: their observers must not reach `AppState.shared`,
+    /// which is still being created.
+    @ObservationIgnored private var restoring = false
 
     @ObservationIgnored private(set) var backdrop: (any MTLTexture)?
     @ObservationIgnored private let store = JSONStore<Saved>(directory: Storage.directory, name: "spatial")
@@ -34,6 +37,8 @@ final class SpatialModel {
     var environment: EnvironmentSpec { environments.first { $0.id == selectedID } ?? EnvironmentSpec.builtIn[0] }
 
     init() {
+        restoring = true
+        defer { restoring = false }
         if let saved = store.load() {
             custom = saved.custom
             selectedID = saved.environment
@@ -78,6 +83,7 @@ final class SpatialModel {
     }
 
     func updateSound() {
+        guard !restoring else { return }
         let app = AppState.shared
         sound.play(app.player.stageMode == .room ? environment.sound : .none, volume: ambientVolume)
     }
@@ -92,6 +98,7 @@ final class SpatialModel {
     }
 
     private func save() {
+        guard !restoring else { return }
         store.save(Saved(environment: selectedID, custom: custom, room: room, roomLight: roomLight,
                          ambientGlow: ambientGlow, ambientVolume: ambientVolume))
     }

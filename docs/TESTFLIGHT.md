@@ -15,6 +15,10 @@
 3. **سجّل المعرّف:** developer.apple.com ← Identifiers ← (+) ← App IDs ← App، وBundle ID صريح: `com.malekalhamwe.shahidxr`.
 4. **أنشئ التطبيق:** App Store Connect ← Apps ← (+) New App ← iOS، واختر المعرّف أعلاه. إن كان الاسم "Shahid XR" محجوزاً فاختر اسماً آخر هنا، ولن يتغير الاسم تحت الأيقونة.
 
+5. **فعّل Group Activities** للمعرّف نفسه في developer.apple.com ← Identifiers (لازمة للمشاهدة الجماعية SharePlay).
+
+> الرفع السابق فشل برسالة "Error Downloading App Information"، والسبب غالباً أن التطبيق لم يُنشأ بعد في App Store Connect (الخطوة 4).
+
 ## كل رفع
 
 GitHub ← Actions ← **Build and TestFlight** ← Run workflow. بعد نجاحه تظهر النسخة في TestFlight خلال دقائق من المعالجة. أضف نفسك في Internal Testing.

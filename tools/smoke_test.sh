@@ -20,17 +20,22 @@ DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
 mkdir -p "$DATA/Documents"
 swift tools/make_test_video.swift "$DATA/Documents/Sample.mp4"
 
+# ONLY="name name" runs just those steps.
 shot() {
   local name="$1"; shift
+  if [ -n "${ONLY:-}" ] && [[ " $ONLY " != *" $name "* ]]; then return 0; fi
   local pid
   rm -f "$DATA/Documents/smoke.txt"
-  pid=$(xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" "$@" | awk '{print $NF}')
+  pid=$(xcrun simctl launch --terminate-running-process --stdout="$OUT/$name.log" --stderr="$OUT/$name.log" \
+        "$UDID" "$BUNDLE" "$@" | awk '{print $NF}')
   sleep 12
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
   if ! kill -0 "$pid" 2>/dev/null; then
     echo "::error::The app stopped running during step '$name'"
-    cp ~/Library/Logs/DiagnosticReports/ShahidXR* "$OUT/" 2>/dev/null || true
-    head -c 3000 "$OUT"/ShahidXR*.ips 2>/dev/null || true
+    sleep 8
+    tail -n 40 "$OUT/$name.log" 2>/dev/null || true
+    python3 "$(dirname "$0")/crash_summary.py" || true
+    cp -R ~/Library/Logs/DiagnosticReports "$OUT/reports" 2>/dev/null || true
     exit 1
   fi
   local video=""
