@@ -13,7 +13,7 @@ final class VideoFrameSource {
 
     func attach(to item: AVPlayerItem) {
         // Ask for Rec. 709 BGRA, so iOS converts HDR and other colour spaces to SDR first.
-        let settings: [String: Any] = [
+        let settings: [String: any Sendable] = [
             AVVideoColorPropertiesKey: [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
                 AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,

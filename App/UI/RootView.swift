@@ -56,6 +56,12 @@ struct RootView: View {
         }
         if defaults.bool(forKey: "autoplay"), let video = app.library.videos.first {
             app.play(video)
+            Task {
+                try? await Task.sleep(for: .seconds(8))
+                let report = "frames=\(FrameRenderer.videoFramesDrawn) position=\(Int(app.player.position))"
+                try? report.write(to: URL.documentsDirectory.appending(path: "smoke.txt"),
+                                  atomically: true, encoding: .utf8)
+            }
         }
     }
     #endif

@@ -13,6 +13,8 @@ final class PlayerModel {
     private(set) var duration: Double = 0
     /// Clockwise quarter turns for portrait recordings.
     private(set) var rotation: UInt32 = 0
+    /// Frames per second recorded in the file.
+    private(set) var frameRate: Float = 0
     var protectedContent = false
     var setup = ScreenSetup()
 
@@ -38,9 +40,11 @@ final class PlayerModel {
             }
             let length = try await asset.load(.duration).seconds
             var turns: UInt32 = 0
+            var rate: Float = 0
             if let track = try await asset.loadTracks(withMediaType: .video).first {
                 let transform = try await track.load(.preferredTransform)
                 turns = ScreenLayout.quarterTurns(a: transform.a, b: transform.b)
+                rate = try await track.load(.nominalFrameRate)
             }
             let playerItem = AVPlayerItem(asset: asset)
             frames.attach(to: playerItem)
@@ -49,6 +53,7 @@ final class PlayerModel {
             current = item
             duration = length.isFinite ? length : 0
             rotation = turns
+            frameRate = rate
             setup = profile?.setup ?? ScreenSetup()
             let start = ResumePolicy.startTime(saved: profile?.position, duration: duration)
             position = start

@@ -44,6 +44,13 @@ final class FrameStats: @unchecked Sendable {
         totals = Snapshot()
     }
 
+    /// The rate the renderer is currently asking for, so a lowered rate is not counted as missed frames.
+    func expect(framesPerSecond: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        expectedInterval = 1.0 / Double(max(framesPerSecond, 1))
+    }
+
     func recordPresent(time: Double, encodeStart: Double) {
         lock.lock()
         defer { lock.unlock() }

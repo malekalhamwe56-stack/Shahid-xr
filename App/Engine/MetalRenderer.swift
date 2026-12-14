@@ -60,7 +60,21 @@ final class FrameRenderer: NSObject, MTKViewDelegate {
         super.init()
     }
 
+    #if DEBUG
+    /// Read by the simulator smoke test.
+    static var videoFramesDrawn = 0
+    #endif
+
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    /// Draws no faster than the video needs (there is no motion interpolation) and slows down when hot.
+    private func matchFrameRate(of view: MTKView) {
+        let screen = view.window?.windowScene?.screen.maximumFramesPerSecond ?? 60
+        let useful = app.player.frameRate > 61 ? screen : min(screen, 60)
+        let target = PerformanceGovernor.maximumFrameRate(display: useful, level: app.performance.level)
+        if view.preferredFramesPerSecond != target { view.preferredFramesPerSecond = target }
+        if measures { app.stats.expect(framesPerSecond: target) }
+    }
 
     func draw(in view: MTKView) {
         // iOS does not allow GPU work from the background.
@@ -71,11 +85,18 @@ final class FrameRenderer: NSObject, MTKViewDelegate {
               let buffer = core.queue.makeCommandBuffer()
         else { return }
 
+        matchFrameRate(of: view)
         let encodeStart = CACurrentMediaTime()
         pass.colorAttachments[0].loadAction = .clear
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
 
+        #if DEBUG
+        var drewVideo = false
+        #endif
         if let frame = input(view.drawableSize) {
+            #if DEBUG
+            drewVideo = true
+            #endif
             encoder.setRenderPipelineState(core.pipeline)
             encoder.setFragmentTexture(frame.texture, index: 0)
             let size = frame.orientedSize
@@ -100,6 +121,9 @@ final class FrameRenderer: NSObject, MTKViewDelegate {
             }
         }
         encoder.endEncoding()
+        #if DEBUG
+        if drewVideo { Self.videoFramesDrawn += 1 }
+        #endif
 
         if measures {
             let stats = app.stats

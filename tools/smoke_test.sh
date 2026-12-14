@@ -23,8 +23,9 @@ swift tools/make_test_video.swift "$DATA/Documents/Sample.mp4"
 shot() {
   local name="$1"; shift
   local pid
+  rm -f "$DATA/Documents/smoke.txt"
   pid=$(xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" "$@" | awk '{print $NF}')
-  sleep 10
+  sleep 12
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
   if ! kill -0 "$pid" 2>/dev/null; then
     echo "::error::The app stopped running during step '$name'"
@@ -32,7 +33,15 @@ shot() {
     head -c 3000 "$OUT"/ShahidXR*.ips 2>/dev/null || true
     exit 1
   fi
-  echo "ok: $name"
+  local video=""
+  if [[ "$*" == *-autoplay* ]]; then
+    video=$(cat "$DATA/Documents/smoke.txt" 2>/dev/null || true)
+    if ! [[ "$video" =~ frames=[1-9][0-9]*\ position=[1-9] ]]; then
+      echo "::error::The test video did not play in step '$name' (${video:-no report})"
+      exit 1
+    fi
+  fi
+  echo "ok: $name $video"
 }
 
 shot 1-home -startTab home
