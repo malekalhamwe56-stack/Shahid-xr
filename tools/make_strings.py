@@ -16,7 +16,7 @@ ARABIC = {
     "Minimal: the phone is very hot": "الحد الأدنى: الهاتف ساخن جداً",
     "Search or enter address": "ابحث أو اكتب العنوان", "Reload": "إعادة التحميل", "Leave full screen": "الخروج من ملء الشاشة",
     "Back": "رجوع", "Forward": "التالي", "Tabs": "التبويبات", "Show on glasses": "العرض على النظارة",
-    "Full screen": "ملء الشاشة", "More": "المزيد", "Add favorite": "إضافة إلى المفضلة",
+    "Full screen": "ملء الشاشة", "Picture settings": "إعدادات الصورة", "More": "المزيد", "Add favorite": "إضافة إلى المفضلة",
     "Remove favorite": "إزالة من المفضلة", "Mobile site": "نسخة الجوال", "Desktop site": "نسخة سطح المكتب",
     "Start page": "صفحة البداية", "Favorites and history": "المفضلة والسجل", "Save workspace": "حفظ مساحة العمل",
     "Name": "الاسم", "Save": "حفظ", "Cancel": "إلغاء", "OK": "حسناً", "That app is not installed": "التطبيق غير مثبت",

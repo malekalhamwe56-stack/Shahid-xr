@@ -1330,6 +1330,22 @@
         }
       }
     },
+    "Picture settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture settings"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعدادات الصورة"
+          }
+        }
+      }
+    },
     "Play or pause": {
       "localizations": {
         "en": {

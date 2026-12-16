@@ -111,7 +111,7 @@ struct CinemaView: View {
         .environment(\.layoutDirection, .leftToRight)
     }
 
-    private var displayMode: some View {
+    var displayMode: some View {
         @Bindable var player = app.player
         @Bindable var headLook = app.headLook
         return Section(tr("Where it plays", "مكان العرض")) {
@@ -167,7 +167,7 @@ struct CinemaView: View {
         }
     }
 
-    private var screenSettings: some View {
+    var screenSettings: some View {
         @Bindable var player = app.player
         return Section(tr("Glasses screen", "شاشة النظارة")) {
             LabeledSlider(tr("Screen size", "حجم الشاشة"), value: $player.setup.size, range: 0.3...1, neutral: 1)

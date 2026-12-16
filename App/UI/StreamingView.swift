@@ -8,6 +8,7 @@ struct StreamingView: View {
     @State private var fullscreen = false
     @State private var showTabs = false
     @State private var showSaved = false
+    @State private var showSettings = false
     @State private var namingWorkspace = false
     @State private var workspaceName = ""
     @FocusState private var editingAddress: Bool
@@ -50,6 +51,7 @@ struct StreamingView: View {
         }
         .sheet(isPresented: $showTabs) { TabListView(app: app) }
         .sheet(isPresented: $showSaved) { SavedPagesView(app: app) }
+        .sheet(isPresented: $showSettings) { BrowserSettingsView(app: app) }
         .alert("Save workspace", isPresented: $namingWorkspace) {
             TextField("Name", text: $workspaceName)
             Button("Save") { browser.saveWorkspace(named: workspaceName) }
@@ -157,7 +159,11 @@ struct StreamingView: View {
                 } else if let tab = browser.activeTab {
                     browser.leaveTheater()
                     browser.capture.start(tab.webView)
+                    showSettings = true
                 }
+            }
+            button("slider.horizontal.3", "Picture settings", enabled: browser.activeTab?.url != nil) {
+                showSettings = true
             }
             button("arrow.up.left.and.arrow.down.right", "Full screen",
                    enabled: browser.activeTab?.url != nil && !theaterActive) { fullscreen = true }

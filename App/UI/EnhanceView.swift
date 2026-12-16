@@ -24,8 +24,8 @@ struct EnhanceView: View {
                             namingPreset = true
                         }
                         Text(verbatim: tr(
-                            "Applies to your imported videos. iOS does not let apps change the picture of streaming services.",
-                            "يُطبّق على فيديوهاتك المستوردة. لا يسمح iOS بتعديل صورة خدمات البث."))
+                            "Applies to your videos and to pages such as YouTube shown on the glasses from the browser. Protected services such as Netflix cannot be changed.",
+                            "يُطبّق على فيديوهاتك وعلى صفحات مثل يوتيوب المعروضة على النظارة من المتصفح. الخدمات المحمية مثل نتفليكس لا يمكن تعديلها."))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -75,7 +75,7 @@ struct EnhanceView: View {
     }
 }
 
-private struct LightView: View {
+struct LightView: View {
     let app: AppState
 
     var body: some View {
@@ -108,7 +108,7 @@ private struct LightView: View {
     }
 }
 
-private struct GradingView: View {
+struct GradingView: View {
     let app: AppState
     @State private var channel = 0
 
@@ -155,7 +155,7 @@ private struct GradingView: View {
     }
 }
 
-private struct HueView: View {
+struct HueView: View {
     let app: AppState
     @State private var band = 0
 
@@ -190,7 +190,7 @@ private struct HueView: View {
     }
 }
 
-private struct FilmView: View {
+struct FilmView: View {
     let app: AppState
 
     var body: some View {
@@ -215,7 +215,7 @@ private struct FilmView: View {
     }
 }
 
-private struct DetailView: View {
+struct DetailView: View {
     let app: AppState
 
     var body: some View {
