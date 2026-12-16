@@ -34,6 +34,7 @@ struct StreamingView: View {
             } else {
                 Spacer()
             }
+            if !fullscreen, browser.capture.running || browser.capture.failure != nil { captureBar }
             if !fullscreen { toolbar }
         }
         .background(Theme.background)
@@ -45,6 +46,7 @@ struct StreamingView: View {
         }
         .onChange(of: browser.session.selectedID, initial: true) { _, _ in
             address = browser.session.selected?.url?.absoluteString ?? ""
+            if browser.capture.running, let tab = browser.activeTab { browser.capture.start(tab.webView) }
         }
         .sheet(isPresented: $showTabs) { TabListView(app: app) }
         .sheet(isPresented: $showSaved) { SavedPagesView(app: app) }
@@ -105,6 +107,40 @@ struct StreamingView: View {
         }
     }
 
+    /// What the glasses show while the tab is sent there.
+    private var captureBar: some View {
+        @Bindable var capture = app.browser.capture
+        return VStack(alignment: .leading, spacing: 6) {
+            if let failure = capture.failure {
+                Text(verbatim: failure).font(.footnote).foregroundStyle(.orange)
+            }
+            if capture.running {
+                HStack {
+                    Image(systemName: "eyeglasses").foregroundStyle(Theme.cyan)
+                    Text(verbatim: capture.showingVideo
+                         ? tr("Video on the glasses, with your picture and cinema settings",
+                              "الفيديو على النظارة مع إعدادات الصورة والسينما")
+                         : tr("Page on the glasses", "الصفحة على النظارة"))
+                        .font(.footnote)
+                    Spacer()
+                    Picker(tr("Show", "اعرض"), selection: $capture.area) {
+                        Text(verbatim: tr("Video", "الفيديو")).tag(WebCapture.Area.automatic)
+                        Text(verbatim: tr("Page", "الصفحة")).tag(WebCapture.Area.page)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 150)
+                }
+                Text(verbatim: tr("Keep this screen open. Protected services such as Netflix stay black.",
+                                  "أبقِ هذه الشاشة مفتوحة. الخدمات المحمية مثل نتفليكس تبقى سوداء."))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
+    }
+
     private var toolbar: some View {
         HStack {
             button("chevron.backward", "Back", enabled: browser.activeTab?.canGoBack == true) {
@@ -114,14 +150,13 @@ struct StreamingView: View {
                 browser.activeTab?.webView.goForward()
             }
             button("square.on.square", "Tabs") { showTabs = true }
-            button("eyeglasses", "Show on glasses",
+            button(browser.capture.running ? "eyeglasses.slash" : "eyeglasses", "Show on glasses",
                    enabled: app.display.isConnected && browser.activeTab?.url != nil) {
-                guard let id = browser.session.selectedID else { return }
-                if theaterActive {
+                if browser.capture.running {
+                    browser.capture.stop()
+                } else if let tab = browser.activeTab {
                     browser.leaveTheater()
-                } else {
-                    fullscreen = false
-                    app.display.show(.web(id))
+                    browser.capture.start(tab.webView)
                 }
             }
             button("arrow.up.left.and.arrow.down.right", "Full screen",

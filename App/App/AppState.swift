@@ -66,6 +66,8 @@ final class AppState {
     func didEnterBackground() {
         saveVideoProfile()
         browser.save()
+        // iOS ends screen capture in the background.
+        browser.capture.stop()
     }
 
     func diagnostics() -> String {

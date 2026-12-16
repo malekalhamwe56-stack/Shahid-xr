@@ -33,6 +33,9 @@ final class BrowserModel {
         workspaces = JSONStore<[Workspace]>(directory: Storage.directory, name: "workspaces").load() ?? []
     }
 
+    /// Sends the active tab to the glasses through the picture and cinema processing.
+    let capture = WebCapture()
+
     var activeTab: WebTab? { session.selectedID.flatMap { live[$0] } }
 
     func webView(for id: UUID) -> WKWebView? { live[id]?.webView }

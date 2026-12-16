@@ -31,7 +31,8 @@ final class WebTab: NSObject, WKNavigationDelegate, WKUIDelegate {
         configuration.allowsAirPlayForMediaPlayback = true
         configuration.allowsPictureInPictureMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.preferences.isElementFullscreenEnabled = true
+        // The iOS video player handles full screen; element full screen left the picture black on iPhone.
+        configuration.preferences.isElementFullscreenEnabled = false
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
 

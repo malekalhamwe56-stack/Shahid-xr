@@ -75,7 +75,7 @@ final class DisplayModel {
         let info = DisplayInfo(screen: windowScene.screen)
         self.info = info
         AppState.shared.stats.reset(refreshRate: info.maximumFPS)
-        if content == .mirror, AppState.shared.player.current != nil {
+        if content == .mirror, AppState.shared.player.current != nil || AppState.shared.player.frames.live != nil {
             content = .video
         }
         rebuild()

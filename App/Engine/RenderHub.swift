@@ -41,7 +41,7 @@ final class RenderHub {
 
         var settings = app.intelligence.adjusted(app.enhance.settings)
         settings = PerformanceGovernor.limit(settings, to: plan)
-        let rotation = app.player.rotation
+        let rotation = app.player.frames.rotationOverride ?? app.player.rotation
         let new = Key(serial: frame.serial, settings: settings, compare: app.enhance.activeCompare,
                       rotation: rotation, revision: app.intelligence.revision)
         shift = Self.upright(frame.shift, rotation: rotation)

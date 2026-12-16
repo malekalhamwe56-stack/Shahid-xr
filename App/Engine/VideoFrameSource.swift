@@ -22,6 +22,18 @@ final class VideoFrameSource {
     private var time = 0.0
     private var shift = SIMD2<Float>()
     private var pipeline: LivePipeline?
+    private var liveSerial = 0
+
+    /// A browser tab being sent to the glasses. Replaces the video while set.
+    var live: WebCapture? {
+        didSet {
+            liveSerial = 0
+            current = nil
+            live?.feed.setFormat(format)
+        }
+    }
+    /// Quarter turns of the browser picture, while `live` is set.
+    private(set) var liveRotation: UInt32 = 0
 
     private(set) var enhancement = Enhancement()
 
@@ -30,6 +42,8 @@ final class VideoFrameSource {
     var pixelBuffer: CVPixelBuffer? { current?.buffer }
 
     func attach(to item: AVPlayerItem) {
+        live?.stop()
+        live = nil
         current = nil
         self.item = item
         addOutput()
@@ -40,6 +54,7 @@ final class VideoFrameSource {
         let formatChanges = new.isActive != enhancement.isActive
         enhancement = new
         pipeline = new.isActive ? LivePipeline(options: new) : nil
+        live?.feed.setFormat(format)
         if formatChanges, item != nil { addOutput() }
     }
 
@@ -47,9 +62,6 @@ final class VideoFrameSource {
         guard let item else { return }
         if let output { item.remove(output) }
         // Ask for Rec. 709, so iOS converts HDR and other colour spaces to SDR first.
-        let format = enhancement.isActive
-            ? kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-            : kCVPixelFormatType_32BGRA
         let settings: [String: any Sendable] = [
             AVVideoColorPropertiesKey: [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
@@ -64,7 +76,35 @@ final class VideoFrameSource {
         self.output = output
     }
 
+    private var format: OSType {
+        enhancement.isActive ? kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange : kCVPixelFormatType_32BGRA
+    }
+
+    private func liveFrame(_ live: WebCapture) -> Frame? {
+        if let picture = live.feed.newest(after: liveSerial),
+           CVPixelBufferGetPixelFormatType(picture.buffer) == format {
+            liveSerial = picture.serial
+            liveRotation = picture.rotation
+            if let pipeline {
+                pipeline.submit(picture.buffer, time: picture.time)
+            } else {
+                shift = SIMD2()
+                show(picture.buffer, time: picture.time)
+            }
+        }
+        // New in-between frames need a short wait to be shown in order.
+        if let pipeline, let frame = pipeline.frame(at: CACurrentMediaTime() - (enhancement.smooth ? 0.034 : 0)) {
+            shift = frame.shift
+            show(frame.buffer, time: frame.time)
+        }
+        return current.map { Frame(texture: $0.texture, serial: serial, time: time, shift: shift) }
+    }
+
+    /// Clockwise quarter turns for the current picture, or nil for the video's own.
+    var rotationOverride: UInt32? { live == nil ? nil : liveRotation }
+
     func frame(playing: Bool) -> Frame? {
+        if let live { return liveFrame(live) }
         guard let output else { return nil }
         let now = output.itemTime(forHostTime: CACurrentMediaTime())
         if let pipeline {
