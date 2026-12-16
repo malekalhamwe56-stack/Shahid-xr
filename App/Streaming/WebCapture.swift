@@ -180,6 +180,10 @@ final class CaptureFeed: @unchecked Sendable {
 
     init() {
         VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &session)
+        if let session {
+            VTSessionSetProperty(session, key: kVTPixelTransferPropertyKey_ScalingMode,
+                                 value: kVTScalingMode_CropSourceToCleanAperture)
+        }
     }
 
     func reset() {
@@ -230,8 +234,14 @@ final class CaptureFeed: @unchecked Sendable {
         let outWidth = Int(crop.width * factor) & ~1, outHeight = Int(crop.height * factor) & ~1
         guard let pool = pools.get(width: outWidth, height: outHeight, format: format),
               let destination = PixelBuffers.make(from: pool) else { return }
-        VTSessionSetProperty(session, key: kVTPixelTransferPropertyKey_SourceCropRectangle,
-                             value: crop.dictionaryRepresentation)
+        // The wanted area is marked as the clean aperture, which the transfer session crops to.
+        let aperture: [CFString: Any] = [
+            kCVImageBufferCleanApertureWidthKey: crop.width,
+            kCVImageBufferCleanApertureHeightKey: crop.height,
+            kCVImageBufferCleanApertureHorizontalOffsetKey: crop.midX - width / 2,
+            kCVImageBufferCleanApertureVerticalOffsetKey: crop.midY - height / 2
+        ]
+        CVBufferSetAttachment(source, kCVImageBufferCleanApertureKey, aperture as CFDictionary, .shouldNotPropagate)
         guard VTPixelTransferSessionTransferImage(session, from: source, to: destination) == noErr else { return }
         lock.withLock {
             serial += 1
