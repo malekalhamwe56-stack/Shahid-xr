@@ -52,7 +52,12 @@ final class BrowserModel {
         tab.onChange = { [weak self] tab in
             self?.session.update(tab.id, url: tab.url, title: tab.title)
         }
+        tab.onLook = { [weak self] message in
+            guard let self, case .web(let id) = AppState.shared.display.content, id == tab.id else { return }
+            videoFill = message == "fill"
+        }
         tab.onFinish = { [weak self] tab in
+            self?.pushLook(to: tab)
             guard let self, let url = tab.url else { return }
             history.record(url, title: tab.title)
             historyStore.save(history)
@@ -180,7 +185,38 @@ final class BrowserModel {
         let display = AppState.shared.display
         guard case .web(let id) = display.content else { return }
         live[id]?.webView.evaluateJavaScript(RemoteScript.restoreVideo, completionHandler: nil)
+        videoFill = false
         display.show(.mirror)
+        pushLook()
+    }
+
+    /// The direct way (as in NEBULA XR): the page itself on the glasses, with the picture settings as a filter.
+    func showDirect() {
+        guard let id = session.selectedID else { return }
+        capture.stop()
+        videoFill = false
+        AppState.shared.display.show(.web(id))
+        pushLook()
+    }
+
+    /// The video fills the glasses, like a full screen. Set by the page's own full-screen button too.
+    var videoFill = false {
+        didSet { if videoFill != oldValue { pushLook() } }
+    }
+
+    /// Sends the direct mode's state to every open page.
+    func pushLook() {
+        for tab in live.values { pushLook(to: tab) }
+    }
+
+    private func pushLook(to tab: WebTab) {
+        var state = WebLook.State()
+        if case .web(let id) = AppState.shared.display.content, id == tab.id {
+            state.external = true
+            state.fill = videoFill
+            state.filter = WebLook.filter(AppState.shared.enhance.settings)
+        }
+        tab.webView.evaluateJavaScript(WebLook.apply(state), completionHandler: nil)
     }
 
     func discardBackgroundTabs() { trim(to: 1) }

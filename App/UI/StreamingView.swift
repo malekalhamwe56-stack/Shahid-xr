@@ -9,6 +9,7 @@ struct StreamingView: View {
     @State private var showTabs = false
     @State private var showSaved = false
     @State private var showSettings = false
+    @State private var choosingGlassesMode = false
     @State private var namingWorkspace = false
     @State private var workspaceName = ""
     @FocusState private var editingAddress: Bool
@@ -52,6 +53,24 @@ struct StreamingView: View {
         .sheet(isPresented: $showTabs) { TabListView(app: app) }
         .sheet(isPresented: $showSaved) { SavedPagesView(app: app) }
         .sheet(isPresented: $showSettings) { BrowserSettingsView(app: app) }
+        .confirmationDialog(tr("Show on the glasses", "العرض على النظارة"), isPresented: $choosingGlassesMode,
+                            titleVisibility: .visible) {
+            Button(tr("Full processing (screen broadcast)", "معالجة كاملة (بث الشاشة)")) {
+                if let tab = browser.activeTab {
+                    browser.leaveTheater()
+                    browser.capture.start(tab.webView)
+                    showSettings = true
+                }
+            }
+            Button(tr("Direct (page on the glasses)", "مباشر (الصفحة على النظارة)")) {
+                browser.showDirect()
+            }
+            Button(tr("Cancel", "إلغاء"), role: .cancel) {}
+        } message: {
+            Text(verbatim: tr(
+                "Full processing applies every setting, upscaling and the cinema, through an iOS screen broadcast. Direct shows the page itself with light and colour settings only.",
+                "المعالجة الكاملة تطبّق كل الإعدادات ورفع الدقة والصالة عبر بث الشاشة من iOS. المباشر يعرض الصفحة نفسها مع إعدادات الإضاءة والألوان فقط."))
+        }
         .alert("Save workspace", isPresented: $namingWorkspace) {
             TextField("Name", text: $workspaceName)
             Button("Save") { browser.saveWorkspace(named: workspaceName) }
@@ -168,10 +187,10 @@ struct StreamingView: View {
                    enabled: app.display.isConnected && browser.activeTab?.url != nil) {
                 if browser.capture.running {
                     browser.capture.stop()
-                } else if let tab = browser.activeTab {
+                } else if theaterActive {
                     browser.leaveTheater()
-                    browser.capture.start(tab.webView)
-                    showSettings = true
+                } else {
+                    choosingGlassesMode = true
                 }
             }
             button("slider.horizontal.3", "Picture settings", enabled: browser.activeTab?.url != nil) {

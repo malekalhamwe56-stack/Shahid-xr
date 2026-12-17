@@ -24,7 +24,7 @@ struct TheaterRemoteView: View {
                 control("chevron.backward", "Back") { tab.webView.goBack() }
                 control("arrow.up", "Scroll up") { run(RemoteScript.scroll(-0.7)) }
                 control("arrow.down", "Scroll down") { run(RemoteScript.scroll(0.7)) }
-                control("rectangle.inset.filled", "Fill screen with video") { run(RemoteScript.toggleFill) }
+                control("rectangle.inset.filled", "Fill screen with video") { app.browser.videoFill.toggle() }
             }
 
             trackpad

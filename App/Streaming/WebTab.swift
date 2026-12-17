@@ -21,6 +21,9 @@ final class WebTab: NSObject, WKNavigationDelegate, WKUIDelegate {
     @ObservationIgnored var onChange: ((WebTab) -> Void)?
     @ObservationIgnored var onFinish: ((WebTab) -> Void)?
     @ObservationIgnored var onNewWindow: ((URL) -> Void)?
+    /// "fill" or "unfill" from the page's own full-screen button while it is on the glasses.
+    @ObservationIgnored var onLook: ((String) -> Void)?
+    @ObservationIgnored private let messages = WebLookMessages()
 
     init(id: UUID, desktopMode: Bool) {
         self.id = id
@@ -33,8 +36,12 @@ final class WebTab: NSObject, WKNavigationDelegate, WKUIDelegate {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         // The iOS video player handles full screen; element full screen left the picture black on iPhone.
         configuration.preferences.isElementFullscreenEnabled = false
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: WebLook.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        configuration.userContentController.add(messages, name: "shahidLook")
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
+        messages.handler = { [weak self] text in self?.onLook?(text) }
 
         webView.navigationDelegate = self
         webView.uiDelegate = self

@@ -101,6 +101,8 @@ final class EnhanceModel {
         didSet {
             store.save(settings)
             if settings.lutName != oldValue.lutName { loadLUT() }
+            // Pages shown directly on the glasses get the settings as a filter.
+            if case .web = AppState.shared.display.content { AppState.shared.browser.pushLook() }
         }
     }
     var compare: CompareMode = .enhanced

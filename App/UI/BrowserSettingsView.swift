@@ -11,7 +11,14 @@ struct BrowserSettingsView: View {
         let cinema = CinemaView(app: app)
         NavigationStack {
             List {
-                if !app.browser.capture.running {
+                if case .web = app.display.content {
+                    Section {
+                        Text(verbatim: tr(
+                            "Direct mode: brightness, contrast, colour, hue and warmth reach the page's video. Upscaling, sharpness, AI and the cinema need full processing.",
+                            "الوضع المباشر: يصل السطوع والتباين والألوان والتدوير والدفء إلى فيديو الصفحة. رفع الدقة والحدة والذكاء الاصطناعي والصالة تحتاج المعالجة الكاملة."))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else if !app.browser.capture.running {
                     Section {
                         Text(verbatim: tr("Press the glasses button to see these settings on the page.",
                                           "اضغط زر النظارة لترى هذه الإعدادات على الصفحة."))
