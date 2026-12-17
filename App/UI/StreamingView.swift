@@ -116,7 +116,19 @@ struct StreamingView: View {
             if let failure = capture.failure {
                 Text(verbatim: failure).font(.footnote).foregroundStyle(.orange)
             }
-            if capture.running {
+            if capture.running, !capture.connected {
+                HStack {
+                    Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.orange)
+                    Text(verbatim: tr("Tap Start Broadcast in the iOS window, then come back here.",
+                                      "اضغط «بدء البث» في نافذة iOS ثم ارجع إلى هنا."))
+                        .font(.footnote)
+                    Spacer()
+                    Button(tr("Start broadcast", "ابدأ البث")) { capture.askForBroadcast() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                }
+            }
+            if capture.running, capture.connected {
                 HStack {
                     Image(systemName: "eyeglasses").foregroundStyle(Theme.cyan)
                     Text(verbatim: capture.showingVideo

@@ -9,9 +9,10 @@ import WebKit
 
 /// Sends a browser tab to the glasses through the same picture, AI and cinema processing as local videos.
 ///
-/// ReplayKit captures this app's own screen (iOS asks the user first, and shows the recording indicator).
-/// The video on the page, or the whole page, is cut out and handed to `VideoFrameSource`.
-/// Protected video (Netflix and similar) stays black: iOS hides it from any capture.
+/// The iOS screen broadcast (the ShahidBroadcast extension) sees the screen including the page's video,
+/// which WebKit plays in another process that in-app capture cannot see. The app tells the extension where the
+/// video or page is; the extension sends that part back over the phone's loopback connection, into
+/// `VideoFrameSource`. Protected video (Netflix and similar) stays black: iOS hides it from any capture.
 @MainActor
 @Observable
 final class WebCapture {
@@ -21,7 +22,10 @@ final class WebCapture {
         case page
     }
 
+    /// Showing the browser on the glasses, or waiting for the broadcast to start.
     private(set) var running = false
+    /// The broadcast is sending pictures.
+    private(set) var connected = false
     private(set) var failure: String?
     /// True while a video on the page is being shown.
     private(set) var showingVideo = false
@@ -30,6 +34,17 @@ final class WebCapture {
     }
 
     @ObservationIgnored nonisolated let feed = CaptureFeed()
+    @ObservationIgnored nonisolated let receiver: BroadcastReceiver
+    @ObservationIgnored private var picker: RPSystemBroadcastPickerView?
+
+    init() {
+        receiver = BroadcastReceiver(feed: feed)
+        receiver.onChange = { connected in
+            Task { @MainActor in AppState.shared.browser.capture.linkChanged(connected) }
+        }
+        // Ready before the user starts a broadcast, so the extension finds the app.
+        receiver.start()
+    }
     @ObservationIgnored private var tracking: Task<Void, Never>?
     @ObservationIgnored private weak var webView: WKWebView?
 
@@ -37,35 +52,45 @@ final class WebCapture {
         self.webView = webView
         guard !running else { return }
         failure = nil
-        let recorder = RPScreenRecorder.shared()
-        guard recorder.isAvailable else {
-            failure = tr("Screen capture is not available right now.", "التقاط الشاشة غير متاح الآن.")
-            return
-        }
-        recorder.isMicrophoneEnabled = false
-        let feed = feed
         feed.reset()
+        receiver.start()
         running = true
         let app = AppState.shared
         app.player.pause()
         app.player.frames.live = self
         app.display.show(.video)
         track()
-        // ReplayKit calls these on its own threads.
-        recorder.startCapture(handler: { @Sendable sample, type, _ in
-            guard type == .video, let pixels = CMSampleBufferGetImageBuffer(sample) else { return }
-            feed.receive(pixels)
-        }, completionHandler: { @Sendable error in
-            guard let error else { return }
-            let message = (error as NSError).code == RPRecordingErrorCode.userDeclined.rawValue
-                ? tr("Allow screen recording to show the page on the glasses.",
-                     "اسمح بتسجيل الشاشة لعرض الصفحة على النظارة.")
-                : error.localizedDescription
-            Task { @MainActor in AppState.shared.browser.capture.stopped(message) }
-        })
+        if !connected { askForBroadcast() }
+    }
+
+    /// Opens the iOS broadcast sheet with this app's extension chosen; the user taps Start Broadcast.
+    func askForBroadcast() {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })?.keyWindow else { return }
+        picker?.removeFromSuperview()
+        let new = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        new.preferredExtension = "com.malekalhamwe.shahidxr.broadcast"
+        new.showsMicrophoneButton = false
+        new.alpha = 0.02
+        window.addSubview(new)
+        picker = new
+        func buttons(in view: UIView) -> [UIButton] {
+            view.subviews.flatMap { ($0 as? UIButton).map { [$0] } ?? buttons(in: $0) }
+        }
+        buttons(in: new).first?.sendActions(for: .touchUpInside)
+    }
+
+    fileprivate func linkChanged(_ link: Bool) {
+        connected = link
+        if link {
+            failure = nil
+        } else if running {
+            stopped(tr("The screen broadcast stopped.", "توقف بث الشاشة."))
+        }
     }
 
     func stop() {
+        receiver.sendStop()
         guard running else { return }
         stopped(nil)
     }
@@ -77,7 +102,8 @@ final class WebCapture {
         showingVideo = false
         tracking?.cancel()
         tracking = nil
-        RPScreenRecorder.shared().stopCapture(handler: nil)
+        picker?.removeFromSuperview()
+        picker = nil
         let app = AppState.shared
         if app.player.frames.live === self { app.player.frames.live = nil }
         if app.display.content == .video { app.display.show(app.player.current == nil ? .mirror : .video) }
@@ -139,7 +165,7 @@ final class WebCapture {
         let down = space.convert(CGPoint(x: 0, y: 1), to: screen.fixedCoordinateSpace)
         let dx = down.x - origin.x, dy = down.y - origin.y
         let turns: UInt32 = abs(dx) > abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2)
-        feed.set(CaptureFeed.Region(interface: rect, interfaceSize: screen.bounds.size, fixed: fixed,
+        receiver.send(CaptureFeed.Region(interface: rect, interfaceSize: screen.bounds.size, fixed: fixed,
                                     fixedSize: screen.fixedCoordinateSpace.bounds.size, turns: turns))
     }
 
@@ -151,7 +177,7 @@ final class WebCapture {
     }
 }
 
-/// Cuts each captured screen down to the wanted area, on ReplayKit's thread.
+/// The newest picture from the broadcast, in the format the pipeline wants.
 final class CaptureFeed: @unchecked Sendable {
     struct Region {
         var interface: CGRect
@@ -170,31 +196,18 @@ final class CaptureFeed: @unchecked Sendable {
     }
 
     private let lock = NSLock()
-    private var region: Region?
     private var format = kCVPixelFormatType_32BGRA
     private var latest: Picture?
     private var serial = 0
-    private var lastTime = 0.0
     private var session: VTPixelTransferSession?
     private var pools = PoolCache()
 
     init() {
         VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &session)
-        if let session {
-            VTSessionSetProperty(session, key: kVTPixelTransferPropertyKey_ScalingMode,
-                                 value: kVTScalingMode_CropSourceToCleanAperture)
-        }
     }
 
     func reset() {
-        lock.withLock {
-            latest = nil
-            region = nil
-        }
-    }
-
-    func set(_ region: Region) {
-        lock.withLock { self.region = region }
+        lock.withLock { latest = nil }
     }
 
     /// 4:2:0 for the AI stages, BGRA otherwise.
@@ -206,46 +219,17 @@ final class CaptureFeed: @unchecked Sendable {
         lock.withLock { latest.flatMap { $0.serial > serial ? $0 : nil } }
     }
 
-    func receive(_ source: CVPixelBuffer) {
-        let now = CACurrentMediaTime()
-        let (region, format) = lock.withLock { (self.region, self.format) }
-        // Never more than 60 a second.
-        guard let region, let session, now - lastTime > 1.0 / 62 else { return }
-        lastTime = now
-        let width = Double(CVPixelBufferGetWidth(source)), height = Double(CVPixelBufferGetHeight(source))
-
-        // ReplayKit gives the screen either as the phone is held or in its fixed portrait layout.
-        // When it matches the shape of the turned screen, nothing needs turning.
-        let interfaceShape = region.interfaceSize.width > region.interfaceSize.height
-        let useInterface = region.turns == 0 || (width > height) == interfaceShape
-        let (rect, size, turns) = useInterface
-            ? (region.interface, region.interfaceSize, UInt32(0))
-            : (region.fixed, region.fixedSize, region.turns)
-        let scale = width / size.width
-        var crop = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
-            .intersection(CGRect(x: 0, y: 0, width: width, height: height)).integral
-        crop.size.width -= crop.width.truncatingRemainder(dividingBy: 2)
-        crop.size.height -= crop.height.truncatingRemainder(dividingBy: 2)
-        guard crop.width >= 32, crop.height >= 32 else { return }
-
-        // Up to 1920 on the long side; the upscaler works best from the source size.
-        let limit = 1920.0 / max(crop.width, crop.height)
-        let factor = min(limit, 1)
-        let outWidth = Int(crop.width * factor) & ~1, outHeight = Int(crop.height * factor) & ~1
-        guard let pool = pools.get(width: outWidth, height: outHeight, format: format),
-              let destination = PixelBuffers.make(from: pool) else { return }
-        // The wanted area is marked as the clean aperture, which the transfer session crops to.
-        let aperture: [CFString: Any] = [
-            kCVImageBufferCleanApertureWidthKey: crop.width,
-            kCVImageBufferCleanApertureHeightKey: crop.height,
-            kCVImageBufferCleanApertureHorizontalOffsetKey: crop.midX - width / 2,
-            kCVImageBufferCleanApertureVerticalOffsetKey: crop.midY - height / 2
-        ]
-        CVBufferSetAttachment(source, kCVImageBufferCleanApertureKey, aperture as CFDictionary, .shouldNotPropagate)
-        guard VTPixelTransferSessionTransferImage(session, from: source, to: destination) == noErr else { return }
+    /// A picture from the broadcast, already cut out, turned into the format the pipeline wants.
+    func accept(_ source: CVPixelBuffer, time: Double, rotation: UInt32) {
+        let format = lock.withLock { self.format }
+        guard let session else { return }
+        let width = CVPixelBufferGetWidth(source), height = CVPixelBufferGetHeight(source)
+        guard let pool = pools.get(width: width, height: height, format: format),
+              let destination = PixelBuffers.make(from: pool),
+              VTPixelTransferSessionTransferImage(session, from: source, to: destination) == noErr else { return }
         lock.withLock {
             serial += 1
-            latest = Picture(buffer: destination, time: now, serial: serial, rotation: turns)
+            latest = Picture(buffer: destination, time: CACurrentMediaTime(), serial: serial, rotation: rotation)
         }
     }
 }
